@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Emoji-&-ASCII Fireworks!</title>
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<style>
+    html,body{margin:0;padding:0;background:#000;height:100%;overflow:hidden}
+    canvas{display:block;width:100%;height:100%}
+    #ui{
+        position:fixed;left:8px;top:8px;font:14px monospace;color:#aaa;
+        user-select:none;pointer-events:none;text-shadow:0 0 6px #000;
+    }
+</style>
+</head>
+<body>
+<canvas id="canvas"></canvas>
+<div id="ui">click / tap to explode 🎆</div>
+
+<script>
+/* =========================================
+   CONFIG
+   ========================================= */
+const CONFIG = {
+    emojis  : ["🎆","🎇","✨","🎉","💥","🌟","⭐","🔥","💫"],
+    ascii   : ["*","+","@","#","$","%","&","~","=",":",".","!"],
+    colours : ["#ff004c","#00eaff","#ffe700","#ff9100","#b300ff","#00ff6f"],
+    gravity : 0.07,
+    airDrag : 0.985,
+    autoLaunchInterval : 1400,  // ms between automatic shows
+    maxParticles : 1500
+};
+
+/* =========================================
+   Boilerplate
+   ========================================= */
+const canvas = document.getElementById("canvas");
+const ctx    = canvas.getContext("2d");
+let W, H, DPR = window.devicePixelRatio || 1;
+function resize(){
+    W = canvas.width  = innerWidth  * DPR;
+    H = canvas.height = innerHeight * DPR;
+    ctx.scale(DPR,DPR);
+}
+addEventListener('resize',resize); resize();
+
+/* =========================================
+   Particle & Firework classes
+   ========================================= */
+class Particle{
+    constructor(x,y,txt,col){
+        const angle = Math.random()*Math.PI*2;
+        const speed = Math.random()*5+2;
+        this.x = x; this.y = y;
+        this.vx = Math.cos(angle)*speed;
+        this.vy = Math.sin(angle)*speed;
+        this.txt = txt;
+        this.col = col;
+        this.life = 0;
+        this.ttl  = 60+Math.random()*40;  // frames
+        this.size = 14+Math.random()*12;
+    }
+    step(){
+        this.vx *= CONFIG.airDrag;
+        this.vy *= CONFIG.airDrag;
+        this.vy += CONFIG.gravity;
+        this.x  += this.vx;
+        this.y  += this.vy;
+        this.life++;
+        return this.life < this.ttl;
+    }
+    draw(ctx){
+        const alpha = 1 - this.life/this.ttl;
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle   = this.col;
+        ctx.font = `${this.size}px sans-serif`;
+        ctx.fillText(this.txt,this.x,this.y);
+    }
+}
+class Firework{
+    constructor(x,y){
+        const count = 40+Math.random()*40;
+        const useEmoji = Math.random()>0.3;
+        for(let i=0;i<count;i++){
+            const txt = useEmoji && Math.random()>0.4
+                        ? rnd(CONFIG.emojis)
+                        : rnd(CONFIG.ascii);
+            const col = rnd(CONFIG.colours);
+            particles.push(new Particle(x,y,txt,col));
+        }
+    }
+}
+const particles = [];
+
+/* =========================================
+   Helpers & Loops
+   ========================================= */
+function rnd(arr){return arr[(Math.random()*arr.length)|0];}
+
+function launch(x,y){new Firework(x,y);}
+
+let lastAuto = 0;
+function animate(t){
+    requestAnimationFrame(animate);
+    // auto-launch
+    if(t-lastAuto > CONFIG.autoLaunchInterval){
+        lastAuto = t;
+        launch(100+Math.random()*(innerWidth-200),
+               80+Math.random()*(innerHeight*0.5));
+    }
+    // physics
+    ctx.fillStyle="rgba(0,0,0,0.25)";   // motion-blur background
+    ctx.fillRect(0,0,innerWidth,innerHeight);
+
+    for(let i=particles.length-1;i>=0;i--){
+        const p=particles[i];
+        if(!p.step() || particles.length>CONFIG.maxParticles){
+            particles.splice(i,1);
+        }else p.draw(ctx);
+    }
+}
+requestAnimationFrame(animate);
+
+/* =========================================
+   Interaction
+   ========================================= */
+addEventListener('click',e=>launch(e.clientX*DPR,e.clientY*DPR));
+addEventListener('touchstart',e=>{
+    const t=e.touches[0];
+    launch(t.clientX*DPR,t.clientY*DPR);
+},{passive:true});
+</script>
+</body>
+</html>
